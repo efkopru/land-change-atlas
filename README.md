@@ -1,4 +1,4 @@
-# Land Change Atlas
+# Land Cover Change Atlas
 
 An interactive report on how the land changed at three places, mapped year by year from
 open satellite imagery (Sentinel-2 and Landsat):
