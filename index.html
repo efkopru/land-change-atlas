@@ -221,11 +221,81 @@ input[type="range"] { accent-color: var(--accent); min-width: 0; }
 }
 .coords:empty { display: none; }
 .timeline {
+  --thumb: 16px;
+  --track: color-mix(in srgb, var(--muted) 45%, transparent);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   margin-top: 12px;
+  padding-bottom: calc(var(--thumb) / 2 + 6px); /* room for the year grid, which hangs below the slider */
+}
+@media (pointer: coarse) {
+  .timeline { --thumb: 24px; } /* a thumb a finger can take hold of */
+}
+/* The year slider is drawn by the page rather than the browser, so that its thumb is the
+   same width everywhere and the grid of years under it lines up with every step. */
+.scale { position: relative; min-width: 0; }
+#year {
+  display: block;
+  width: 100%;
+  height: var(--thumb);
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+#year::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right,
+    var(--accent) calc(var(--thumb) / 2 + var(--fill, 0) * (100% - var(--thumb))), var(--track) 0);
+}
+#year::-moz-range-track { height: 4px; border-radius: 2px; background: var(--track); }
+#year::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+/* The transparent border shows as a ring in Windows' high-contrast modes. */
+#year::-webkit-slider-thumb {
+  box-sizing: border-box;
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc(2px - var(--thumb) / 2);
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: var(--accent);
+  -webkit-appearance: none;
+  appearance: none;
+}
+#year::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: var(--accent);
+}
+#year:hover::-webkit-slider-thumb { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); }
+#year:hover::-moz-range-thumb { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); }
+/* A tick for every year, inset by half a thumb so that each sits under a step of the slider. */
+.year-grid {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: calc(var(--thumb) / 2);
+  right: calc(var(--thumb) / 2);
+  height: 20px;
+  cursor: pointer;
+}
+.year-grid .tick { position: absolute; top: 0; height: 4px; margin-left: -0.5px; border-left: 1px solid var(--muted); opacity: 0.6; }
+.year-grid .tick.major { height: 7px; opacity: 1; }
+.year-grid .label {
+  position: absolute;
+  top: 9px;
+  transform: translateX(-50%);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1;
+  white-space: nowrap;
 }
 .play {
   min-width: 4.6em;
@@ -514,7 +584,10 @@ th:first-child, td:first-child { text-align: left; }
       </div>
       <div class="timeline">
         <button id="play" type="button" class="button play" aria-pressed="false">Play</button>
-        <input id="year" type="range" step="1" min="0" aria-label="Year">
+        <div class="scale">
+          <input id="year" type="range" step="1" min="0" aria-label="Year">
+          <div id="year-grid" class="year-grid" aria-hidden="true"></div>
+        </div>
         <output id="year-readout" for="year" class="year-readout"></output>
       </div>
       <div id="legend" class="legend"></div>
@@ -929,6 +1002,8 @@ th:first-child, td:first-child { text-align: left; }
     const index = state.series.years.indexOf(year);
     $("year").value = String(index);
     $("year").setAttribute("aria-valuetext", String(year));
+    // How far along the slider is, for the filled part of its track.
+    $("year").style.setProperty("--fill", String(index / Math.max(1, state.series.years.length - 1)));
     $("year-readout").textContent = String(year);
     $("tag-right").textContent = String(year);
     updateLayers();
@@ -957,6 +1032,42 @@ th:first-child, td:first-child { text-align: left; }
   $("year").addEventListener("input", (event) => {
     stopPlaying();
     setYear(state.series.years[Number(event.target.value)]);
+  });
+
+  // The grid under the slider: a tick for every year, and as many years named as there is
+  // room for: round years, plus the first and the last.
+  function renderYearGrid() {
+    const host = $("year-grid");
+    const years = state.series.years;
+    const last = years.length - 1;
+    const gap = host.clientWidth / Math.max(1, last);  // pixels from one year to the next
+    // Round years are named at least `room` pixels apart. Next to the first and last years
+    // a name needs only `clear` pixels, which still keeps two labels from touching.
+    const room = 44;
+    const clear = 34;
+    const step = [1, 2, 5, 10, 20, 50].find((k) => k * gap >= room) || 100;
+    const named = [];
+    years.forEach((year, i) => {
+      const afterPrevious = named.length ? (i - named[named.length - 1]) * gap : Infinity;
+      const beforeLast = (last - i) * gap;
+      if (i === last || (afterPrevious >= clear && beforeLast >= clear && (i === 0 || year % step === 0))) {
+        named.push(i);
+      }
+    });
+    const at = (i) => `left:${last ? (i / last) * 100 : 50}%`;
+    host.replaceChildren(
+      ...years.map((year, i) => h("span", { class: named.includes(i) ? "tick major" : "tick", style: at(i) })),
+      ...named.map((i) => h("span", { class: "label", style: at(i), text: String(years[i]) })),
+    );
+  }
+  // A click on the grid goes to the nearest year.
+  $("year-grid").addEventListener("click", (event) => {
+    const years = state.series.years;
+    const box = $("year-grid").getBoundingClientRect();
+    if (!box.width) return;
+    const i = Math.round(((event.clientX - box.left) / box.width) * (years.length - 1));
+    stopPlaying();
+    setYear(years[Math.max(0, Math.min(years.length - 1, i))]);
   });
   $("opacity").addEventListener("input", (event) => {
     state.opacity = Number(event.target.value) / 100;
@@ -1319,6 +1430,7 @@ th:first-child, td:first-child { text-align: left; }
       h("div", { class: "tile-note", text: tile.note }))));
     $("method").replaceChildren(...series.method.map((line) => h("li", { text: line })));
     $("year").max = String(years.length - 1);
+    renderYearGrid();
     $("charts").replaceChildren();
 
     renderControls();
@@ -1367,13 +1479,15 @@ th:first-child, td:first-child { text-align: left; }
       map.invalidateSize();
       if (needsFit && state.series) fitSite();
       updateClip();
-      if (state.series) { renderCharts(); renderChangeBars(); }
+      if (state.series) { renderCharts(); renderChangeBars(); renderYearGrid(); }
     }, 150);
   });
   // The charts column drives the chart sizes; the map is watched too, so that a map
-  // waiting for its first real size is fitted even if the charts did not move.
+  // waiting for its first real size is fitted even if the charts did not move. The year
+  // grid names as many years as its width has room for.
   resized.observe($("charts"));
   resized.observe($("map"));
+  resized.observe($("year-grid"));
   window.addEventListener("hashchange", () => {
     const want = readAddress();
     if (R.sites.some((x) => x.id === want.site)) selectSite(want.site, want);
