@@ -141,6 +141,18 @@ button, select, input { font: inherit; color: inherit; }
   color: var(--muted);
 }
 .context { color: var(--ink-2); max-width: 62ch; }
+/* What the maps show: the answer to the site's question, in a few lines. */
+.findings { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.findings h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.findings-series {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.findings ul { display: flex; flex-direction: column; gap: 5px; max-width: 62ch; margin: 0; padding-left: 1.1em; }
 .tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -359,7 +371,12 @@ input[type="range"] { accent-color: var(--accent); min-width: 0; }
 .plot .dot.ref { fill: var(--bg); stroke: var(--c-ref); stroke-width: 1.5; }
 .plot .rule { stroke: var(--ink-2); stroke-width: 1; opacity: 0.5; }
 .plot .cross { stroke: var(--ink); stroke-width: 1; }
-.table-view summary { color: var(--accent); font-size: 0.86rem; cursor: pointer; }
+.table-view summary, .fold.small > summary { color: var(--accent); font-size: 0.86rem; cursor: pointer; }
+/* Details that stay folded until asked for. */
+.fold > summary { font-weight: 600; cursor: pointer; }
+.fold.small { margin-top: 8px; }
+.fold.small > summary { font-weight: 400; }
+.tips { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 0; padding-left: 1.1em; color: var(--ink-2); font-size: 0.82rem; }
 .table-wrap { margin-top: 8px; overflow-x: auto; }
 table { border-collapse: collapse; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 th, td { padding: 4px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
@@ -374,7 +391,6 @@ th:first-child, td:first-child { text-align: left; }
 .matrix td.same { color: var(--muted); }
 .matrix caption { caption-side: bottom; padding-top: 6px; color: var(--muted); font-size: 0.76rem; text-align: left; }
 .legend-value { color: var(--muted); font-family: var(--mono); font-size: 0.78rem; }
-.hint { margin-top: 8px; color: var(--muted); font-size: 0.78rem; }
 
 .masthead-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 20px; }
 .inline { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -460,9 +476,9 @@ th:first-child, td:first-child { text-align: left; }
 .rank-zero { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--muted); }
 .rank-value { color: var(--ink-2); font-family: var(--mono); font-size: 0.8rem; text-align: right; }
 
-.method { padding-top: 18px; border-top: 1px solid var(--line); }
+.method { display: flex; flex-direction: column; gap: 12px; padding-top: 18px; border-top: 1px solid var(--line); }
 .method ul { display: flex; flex-direction: column; gap: 6px; max-width: 80ch; margin: 10px 0 0; padding-left: 1.1em; color: var(--ink-2); }
-.footer { max-width: 80ch; margin-top: 14px; color: var(--muted); font-size: 0.8rem; }
+.footer { max-width: 80ch; margin-top: 10px; color: var(--muted); font-size: 0.8rem; }
 .footer + .footer { margin-top: 6px; }
 .footer a { color: inherit; }
 
@@ -533,6 +549,10 @@ th:first-child, td:first-child { text-align: left; }
       <p id="site-question" class="eyebrow"></p>
       <h2 id="site-title"></h2>
       <p id="site-context" class="context"></p>
+      <div id="findings-block" class="findings" hidden>
+        <h3>What the maps show <span id="findings-series" class="findings-series"></span></h3>
+        <ul id="findings"></ul>
+      </div>
     </div>
     <div id="tiles" class="tiles"></div>
   </section>
@@ -592,9 +612,15 @@ th:first-child, td:first-child { text-align: left; }
       </div>
       <div id="legend" class="legend"></div>
       <p id="series-note" class="series-note"></p>
-      <p class="hint">Left and right arrow keys step through the years. The page address always
-        holds the current view, so it can be bookmarked or shared.
-        <button id="copy-link" type="button" class="link-button">Copy link</button></p>
+      <details class="fold small">
+        <summary>How to use the map</summary>
+        <ul class="tips">
+          <li>Drag the slider, press Play or click a year on the grid; the arrow keys step a year.</li>
+          <li>Swipe compares two years. Click an outline for that place's numbers.</li>
+          <li>The page address keeps the current view, to bookmark or share.
+            <button id="copy-link" type="button" class="link-button">Copy link</button></li>
+        </ul>
+      </details>
     </div>
 
     <aside class="side">
@@ -634,11 +660,16 @@ th:first-child, td:first-child { text-align: left; }
   </section>
 
   <section class="method">
-    <h3>How this was made</h3>
-    <ul id="method"></ul>
-    <p id="footer" class="footer"></p>
-    <p class="footer">The map is drawn with <a href="https://leafletjs.com">Leaflet</a> 1.9.4, used
-      under the BSD 2-Clause licence (<a href="leaflet-LICENSE.txt">licence text</a>).</p>
+    <details class="fold">
+      <summary>How this was made</summary>
+      <ul id="method"></ul>
+    </details>
+    <details class="fold">
+      <summary>Sources and credits</summary>
+      <p id="footer" class="footer"></p>
+      <p class="footer">The map is drawn with <a href="https://leafletjs.com">Leaflet</a> 1.9.4, used
+        under the BSD 2-Clause licence (<a href="leaflet-LICENSE.txt">licence text</a>).</p>
+    </details>
   </section>
 </div>
 <div id="tooltip" class="tooltip" hidden></div>
@@ -990,10 +1021,8 @@ th:first-child, td:first-child { text-align: left; }
     const quality = series.quality;
     // replaceChildren writes a missing child out as the word "null", so drop it first.
     $("series-note").replaceChildren(...[
-      h("span", { text: `${series.label} · ${series.note}` }),
+      h("span", { text: `${series.label} · the ${state.year} image: ${quality.scenes[index]} scenes, ${quality.looks[index]} clear looks at a typical pixel` }),
       series.preview ? h("span", { class: "badge", text: "Preview resolution" }) : null,
-      h("br"),
-      h("span", { text: `${state.year}: built from ${quality.scenes[index]} scenes; a typical pixel had ${quality.looks[index]} clear looks.` }),
     ].filter(Boolean));
   }
 
@@ -1428,6 +1457,11 @@ th:first-child, td:first-child { text-align: left; }
       h("div", { class: "tile-value" }, h("span", { text: number(tile.value) }),
         h("span", { class: "tile-unit", text: tile.unit })),
       h("div", { class: "tile-note", text: tile.note }))));
+    // What the maps show: a few lines for each series, written in the site's file.
+    const findings = series.findings || [];
+    $("findings-block").hidden = findings.length === 0;
+    $("findings-series").textContent = series.label;
+    $("findings").replaceChildren(...findings.map((line) => h("li", { text: line })));
     $("method").replaceChildren(...series.method.map((line) => h("li", { text: line })));
     $("year").max = String(years.length - 1);
     renderYearGrid();
