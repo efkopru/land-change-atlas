@@ -767,7 +767,7 @@ th:first-child, td:first-child { text-align: left; }
   const map = L.map("map", { zoomSnap: 0.25, zoomDelta: 0.5, scrollWheelZoom: false });
   map.attributionControl.setPrefix(false);
   map.attributionControl.addAttribution("Contains modified Copernicus Sentinel data; Landsat courtesy of USGS");
-  L.control.scale({ imperial: false }).addTo(map);
+  L.control.scale({ metric: false }).addTo(map);  // miles and feet, like the rest of the report
   // "base2" and "over2" hold the earlier year of a swipe comparison.
   for (const [name, z] of [["base", 210], ["base2", 211], ["over", 220], ["over2", 221], ["zones", 430]]) {
     map.createPane(name).style.zIndex = z;
@@ -941,7 +941,7 @@ th:first-child, td:first-child { text-align: left; }
       onEachFeature(feature, layer) {
         layer.bindTooltip(() => h("div", null,
           h("strong", { text: feature.properties.name }),
-          h("div", { text: `${state.series.track.name}: ${signed(trackedChange(feature))} km², ${state.series.track.since} to ${years[years.length - 1]}` }),
+          h("div", { text: `${state.series.track.name}: ${signed(trackedChange(feature))} mi², ${state.series.track.since} to ${years[years.length - 1]}` }),
         ), { sticky: true, direction: "top", className: "map-tip" });
         layer.on("click", (event) => { L.DomEvent.stopPropagation(event); selectZone(feature); });
         layer.on("mouseover", () => layer.setStyle({ weight: 2.6 }));
@@ -1002,7 +1002,7 @@ th:first-child, td:first-child { text-align: left; }
       host.replaceChildren(...series.classes.map((cls) => h("span", { class: "legend-item" },
         h("span", { class: "swatch", style: `background:${cls.color}` }),
         h("span", { text: cls.label }),
-        h("span", { class: "legend-value", text: `${number(areas[cls.id][index])} km²` }))));
+        h("span", { class: "legend-value", text: `${number(areas[cls.id][index])} mi²` }))));
     } else if (state.overlay === "change") {
       const track = series.track;
       host.replaceChildren(
@@ -1016,12 +1016,12 @@ th:first-child, td:first-child { text-align: left; }
         h("span", { text: "Later is darker. This layer stays the same as the year changes." }),
       );
     } else {
-      host.replaceChildren(h("span", { text: `Natural-colour composite of ${state.year}.` }));
+      host.replaceChildren(h("span", { text: `Natural-colour picture of ${state.year}.` }));
     }
     const quality = series.quality;
     // replaceChildren writes a missing child out as the word "null", so drop it first.
     $("series-note").replaceChildren(...[
-      h("span", { text: `${series.label} · the ${state.year} image: ${quality.scenes[index]} scenes, ${quality.looks[index]} clear looks at a typical pixel` }),
+      h("span", { text: `${series.label} · the ${state.year} picture combines ${quality.scenes[index]} satellite images, and a typical spot was seen clearly ${quality.looks[index]} times` }),
       series.preview ? h("span", { class: "badge", text: "Preview resolution" }) : null,
     ].filter(Boolean));
   }
@@ -1199,7 +1199,7 @@ th:first-child, td:first-child { text-align: left; }
     const color = `var(--c-${cls.id})`;
     const svg = s("svg", {
       viewBox: `0 0 ${width} ${height}`, width, height, role: "img",
-      "aria-label": `${cls.label}: area in square kilometres by year`,
+      "aria-label": `${cls.label}: area in square miles by year`,
     });
     axes(svg, width, height, m, top, Y);
     for (const i of n > 1 ? [0, n - 1] : [0]) {
@@ -1259,8 +1259,8 @@ th:first-child, td:first-child { text-align: left; }
       cross.setAttribute("x1", X(i));
       cross.setAttribute("x2", X(i));
       cross.setAttribute("visibility", "visible");
-      const rows = [{ color, value: `${number(own[i])} km²`, label: "This pipeline" }];
-      if (ref && ref[i] != null) rows.push({ color: "var(--c-ref)", value: `${number(ref[i])} km²`, label: refName });
+      const rows = [{ color, value: `${number(own[i])} mi²`, label: "These maps" }];
+      if (ref && ref[i] != null) rows.push({ color: "var(--c-ref)", value: `${number(ref[i])} mi²`, label: refName });
       showTip(event, `${cls.label}, ${years[i]}`, rows);
     });
     hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
@@ -1277,7 +1277,7 @@ th:first-child, td:first-child { text-align: left; }
     $("chart-reset").hidden = !state.zone;
     const refName = data.reference ? data.reference.name : "";
     $("chart-key").replaceChildren(...(data.reference ? [
-      h("span", null, h("span", { class: "key" }), h("span", { text: "This pipeline, in each class's colour" })),
+      h("span", null, h("span", { class: "key" }), h("span", { text: "These maps, in each class's colour" })),
       h("span", null, h("span", { class: "key ref" }), h("span", { text: refName })),
     ] : []));
 
@@ -1295,7 +1295,7 @@ th:first-child, td:first-child { text-align: left; }
 
     const head = h("tr", null, h("th", { text: "Year" }));
     for (const cls of series.classes) {
-      head.append(h("th", { text: `${cls.label} (km²)` }));
+      head.append(h("th", { text: `${cls.label} (mi²)` }));
       if (data.reference) head.append(h("th", { text: `${cls.label}, ${refName}` }));
     }
     const rows = series.years.map((year, i) => {
@@ -1312,8 +1312,8 @@ th:first-child, td:first-child { text-align: left; }
   $("download-csv").addEventListener("click", () => {
     const series = state.series;
     const data = chartData();
-    const header = ["year", ...series.classes.map((cls) => `${cls.id}_km2`)];
-    if (data.reference) header.push(...series.classes.map((cls) => `${cls.id}_reference_km2`));
+    const header = ["year", ...series.classes.map((cls) => `${cls.id}_mi2`)];
+    if (data.reference) header.push(...series.classes.map((cls) => `${cls.id}_reference_mi2`));
     const lines = series.years.map((year, i) => {
       const row = [year, ...series.classes.map((cls) => data.pipeline[cls.id][i])];
       if (data.reference) row.push(...series.classes.map((cls) => data.reference.values[cls.id][i]));
@@ -1345,7 +1345,7 @@ th:first-child, td:first-child { text-align: left; }
     const Y = (v) => base - (v / top) * (base - m.t);
     const svg = s("svg", {
       viewBox: `0 0 ${width} ${height}`, width, height, role: "img",
-      "aria-label": `${track.label}: square kilometres by year`,
+      "aria-label": `${track.label}: square miles by year`,
     });
     axes(svg, width, height, m, top, Y);
     const every = Math.ceil(n / 7);
@@ -1363,7 +1363,7 @@ th:first-child, td:first-child { text-align: left; }
       hit.addEventListener("pointermove", (event) => {
         shape.setAttribute("opacity", "0.7");  // the hovered bar responds
         showTip(event, `${track.label}, ${year}`,
-          [{ color: track.colors[i], value: `${number(value)} km²`, label: "changed and stayed changed" }]);
+          [{ color: track.colors[i], value: `${number(value)} mi²`, label: "changed and stayed changed" }]);
       });
       hit.addEventListener("pointerleave", () => { shape.removeAttribute("opacity"); hideTip(); });
       svg.append(shape, hit);
@@ -1383,7 +1383,7 @@ th:first-child, td:first-child { text-align: left; }
     const move = state.series.transitions;
     const classes = state.series.classes;
     $("transition-title").textContent = `What became what, ${move.from} to ${move.to}`;
-    $("transition-scope").textContent = `${move.scope}. Rows are the class in ${move.from}, columns the class in ${move.to}, in km².`;
+    $("transition-scope").textContent = `${move.scope}. Rows are the class in ${move.from}, columns the class in ${move.to}, in mi².`;
     let largest = 0;
     move.matrix.forEach((row, i) => row.forEach((v, j) => { if (i !== j) largest = Math.max(largest, v); }));
     const head = h("tr", null, h("th", { text: `${move.from} \\ ${move.to}` }),
@@ -1435,7 +1435,7 @@ th:first-child, td:first-child { text-align: left; }
       },
         h("span", { class: "rank-name", text: row.feature.properties.name }),
         h("span", { class: "rank-track" }, bar, zero),
-        h("span", { class: "rank-value", text: `${signed(row.change)} km²` }));
+        h("span", { class: "rank-value", text: `${signed(row.change)} mi²` }));
     }));
   }
 
