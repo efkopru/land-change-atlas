@@ -767,7 +767,15 @@ th:first-child, td:first-child { text-align: left; }
   const map = L.map("map", { zoomSnap: 0.25, zoomDelta: 0.5, scrollWheelZoom: false });
   map.attributionControl.setPrefix(false);
   map.attributionControl.addAttribution("Contains modified Copernicus Sentinel data; Landsat courtesy of USGS");
-  L.control.scale({ metric: false }).addTo(map);  // miles and feet, like the rest of the report
+  // Each site is shown in its own units: square miles, miles and feet for Dallas-Fort Worth,
+  // metric for the others. A page built before sites had units is metric.
+  const units = () => state.site.units || { system: "metric", area: "km²", areaName: "square kilometres", column: "km2" };
+  let scaleBar = null;
+  function showScale() {
+    if (scaleBar) scaleBar.remove();
+    const us = units().system === "us";
+    scaleBar = L.control.scale({ metric: !us, imperial: us }).addTo(map);
+  }
   // "base2" and "over2" hold the earlier year of a swipe comparison.
   for (const [name, z] of [["base", 210], ["base2", 211], ["over", 220], ["over2", 221], ["zones", 430]]) {
     map.createPane(name).style.zIndex = z;
@@ -941,7 +949,7 @@ th:first-child, td:first-child { text-align: left; }
       onEachFeature(feature, layer) {
         layer.bindTooltip(() => h("div", null,
           h("strong", { text: feature.properties.name }),
-          h("div", { text: `${state.series.track.name}: ${signed(trackedChange(feature))} mi², ${state.series.track.since} to ${years[years.length - 1]}` }),
+          h("div", { text: `${state.series.track.name}: ${signed(trackedChange(feature))} ${units().area}, ${state.series.track.since} to ${years[years.length - 1]}` }),
         ), { sticky: true, direction: "top", className: "map-tip" });
         layer.on("click", (event) => { L.DomEvent.stopPropagation(event); selectZone(feature); });
         layer.on("mouseover", () => layer.setStyle({ weight: 2.6 }));
@@ -1002,7 +1010,7 @@ th:first-child, td:first-child { text-align: left; }
       host.replaceChildren(...series.classes.map((cls) => h("span", { class: "legend-item" },
         h("span", { class: "swatch", style: `background:${cls.color}` }),
         h("span", { text: cls.label }),
-        h("span", { class: "legend-value", text: `${number(areas[cls.id][index])} mi²` }))));
+        h("span", { class: "legend-value", text: `${number(areas[cls.id][index])} ${units().area}` }))));
     } else if (state.overlay === "change") {
       const track = series.track;
       host.replaceChildren(
@@ -1199,7 +1207,7 @@ th:first-child, td:first-child { text-align: left; }
     const color = `var(--c-${cls.id})`;
     const svg = s("svg", {
       viewBox: `0 0 ${width} ${height}`, width, height, role: "img",
-      "aria-label": `${cls.label}: area in square miles by year`,
+      "aria-label": `${cls.label}: area in ${units().areaName} by year`,
     });
     axes(svg, width, height, m, top, Y);
     for (const i of n > 1 ? [0, n - 1] : [0]) {
@@ -1259,8 +1267,8 @@ th:first-child, td:first-child { text-align: left; }
       cross.setAttribute("x1", X(i));
       cross.setAttribute("x2", X(i));
       cross.setAttribute("visibility", "visible");
-      const rows = [{ color, value: `${number(own[i])} mi²`, label: "These maps" }];
-      if (ref && ref[i] != null) rows.push({ color: "var(--c-ref)", value: `${number(ref[i])} mi²`, label: refName });
+      const rows = [{ color, value: `${number(own[i])} ${units().area}`, label: "These maps" }];
+      if (ref && ref[i] != null) rows.push({ color: "var(--c-ref)", value: `${number(ref[i])} ${units().area}`, label: refName });
       showTip(event, `${cls.label}, ${years[i]}`, rows);
     });
     hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
@@ -1295,7 +1303,7 @@ th:first-child, td:first-child { text-align: left; }
 
     const head = h("tr", null, h("th", { text: "Year" }));
     for (const cls of series.classes) {
-      head.append(h("th", { text: `${cls.label} (mi²)` }));
+      head.append(h("th", { text: `${cls.label} (${units().area})` }));
       if (data.reference) head.append(h("th", { text: `${cls.label}, ${refName}` }));
     }
     const rows = series.years.map((year, i) => {
@@ -1312,8 +1320,8 @@ th:first-child, td:first-child { text-align: left; }
   $("download-csv").addEventListener("click", () => {
     const series = state.series;
     const data = chartData();
-    const header = ["year", ...series.classes.map((cls) => `${cls.id}_mi2`)];
-    if (data.reference) header.push(...series.classes.map((cls) => `${cls.id}_reference_mi2`));
+    const header = ["year", ...series.classes.map((cls) => `${cls.id}_${units().column}`)];
+    if (data.reference) header.push(...series.classes.map((cls) => `${cls.id}_reference_${units().column}`));
     const lines = series.years.map((year, i) => {
       const row = [year, ...series.classes.map((cls) => data.pipeline[cls.id][i])];
       if (data.reference) row.push(...series.classes.map((cls) => data.reference.values[cls.id][i]));
@@ -1345,7 +1353,7 @@ th:first-child, td:first-child { text-align: left; }
     const Y = (v) => base - (v / top) * (base - m.t);
     const svg = s("svg", {
       viewBox: `0 0 ${width} ${height}`, width, height, role: "img",
-      "aria-label": `${track.label}: square miles by year`,
+      "aria-label": `${track.label}: ${units().areaName} by year`,
     });
     axes(svg, width, height, m, top, Y);
     const every = Math.ceil(n / 7);
@@ -1363,7 +1371,7 @@ th:first-child, td:first-child { text-align: left; }
       hit.addEventListener("pointermove", (event) => {
         shape.setAttribute("opacity", "0.7");  // the hovered bar responds
         showTip(event, `${track.label}, ${year}`,
-          [{ color: track.colors[i], value: `${number(value)} mi²`, label: "changed and stayed changed" }]);
+          [{ color: track.colors[i], value: `${number(value)} ${units().area}`, label: "changed and stayed changed" }]);
       });
       hit.addEventListener("pointerleave", () => { shape.removeAttribute("opacity"); hideTip(); });
       svg.append(shape, hit);
@@ -1383,7 +1391,7 @@ th:first-child, td:first-child { text-align: left; }
     const move = state.series.transitions;
     const classes = state.series.classes;
     $("transition-title").textContent = `What became what, ${move.from} to ${move.to}`;
-    $("transition-scope").textContent = `${move.scope}. Rows are the class in ${move.from}, columns the class in ${move.to}, in mi².`;
+    $("transition-scope").textContent = `${move.scope}. Rows are the class in ${move.from}, columns the class in ${move.to}, in ${units().area}.`;
     let largest = 0;
     move.matrix.forEach((row, i) => row.forEach((v, j) => { if (i !== j) largest = Math.max(largest, v); }));
     const head = h("tr", null, h("th", { text: `${move.from} \\ ${move.to}` }),
@@ -1435,7 +1443,7 @@ th:first-child, td:first-child { text-align: left; }
       },
         h("span", { class: "rank-name", text: row.feature.properties.name }),
         h("span", { class: "rank-track" }, bar, zero),
-        h("span", { class: "rank-value", text: `${signed(row.change)} mi²` }));
+        h("span", { class: "rank-value", text: `${signed(row.change)} ${units().area}` }));
     }));
   }
 
@@ -1480,6 +1488,7 @@ th:first-child, td:first-child { text-align: left; }
   function selectSite(id, want) {
     const site = R.sites.find((x) => x.id === id) || R.sites[0];
     state.site = site;
+    showScale();
     $("tabs").replaceChildren(...R.sites.map((x) => h("button", {
       type: "button", class: "tab", "aria-current": x.id === site.id ? "page" : null, text: x.title,
       onclick: () => selectSite(x.id),
