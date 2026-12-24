@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Land Cover Change Atlas</title>
 <meta name="description" content="Land cover change at three sites, mapped year by year from Sentinel-2 and Landsat imagery.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Land Cover Change Atlas">
+<meta property="og:description" content="Three places, mapped year by year from open satellite imagery: Dallas-Fort Worth, North Istanbul and the Kakhovka reservoir bed.">
+<meta property="og:url" content="https://efkopru.github.io/land-change-atlas/">
+<meta property="og:image" content="https://efkopru.github.io/land-change-atlas/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Land cover maps of the three sites, side by side.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='8' height='8' fill='%232a78d6'/%3E%3Crect x='8' width='8' height='8' fill='%23008300'/%3E%3Crect y='8' width='8' height='8' fill='%23eda100'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%23e34948'/%3E%3C/svg%3E">
 <script>try{var t=localStorage.getItem('landchange-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
@@ -502,7 +511,7 @@ th:first-child, td:first-child { text-align: left; }
 
 /* Map chrome follows the page theme. Zone outlines stay white: they sit on imagery. */
 .leaflet-container { background: var(--map-bg); font-family: var(--font); }
-.leaflet-image-layer.crisp { image-rendering: pixelated; }
+.crisp .leaflet-tile { image-rendering: pixelated; }
 .leaflet-bar a, .leaflet-bar a:hover { background: var(--surface); color: var(--ink); border-bottom-color: var(--line); }
 .leaflet-container .leaflet-control-attribution, .leaflet-control-scale-line {
   background: var(--surface);
@@ -522,6 +531,30 @@ th:first-child, td:first-child { text-align: left; }
 @media (max-width: 900px) {
   .intro, .workbench { grid-template-columns: minmax(0, 1fr); }
   #map { height: 56vh; min-height: 300px; }
+}
+/* On a phone or tablet the map comes right after the title: what it shows, the numbers and the
+   less used controls follow it. The wrappers step aside so their parts can be ordered. */
+@media (max-width: 900px) {
+  .intro, .intro-text, .workbench { display: contents; }
+  .page { gap: 18px; }
+  .page > * { order: 1; }
+  .eyebrow, #site-title { order: 1; }
+  .eyebrow { margin-bottom: -14px; }
+  .map-column { order: 2; display: flex; flex-direction: column; }
+  .findings { order: 3; margin-top: 0; }
+  .tiles { order: 4; }
+  .context { order: 5; }
+  .side { order: 6; }
+  .method { order: 7; }
+  .map-column > * { order: 2; }
+  .map-column > .map-frame, .map-column > .timeline, .map-column > .legend { order: 1; }
+  .controls { margin: 12px 0 0; }
+  #map { height: 50vh; min-height: 280px; }
+  .masthead { gap: 8px 16px; padding-bottom: 10px; }
+  .masthead .lede { display: none; }
+  .tab { padding: 5px 11px; font-size: 0.86rem; }
+  /* Two lines of credits must not cover the scale bar in the other corner. */
+  .leaflet-control-attribution { max-width: calc(100% - 110px); font-size: 0.62rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
@@ -669,6 +702,8 @@ th:first-child, td:first-child { text-align: left; }
       <p id="footer" class="footer"></p>
       <p class="footer">The map is drawn with <a href="https://leafletjs.com">Leaflet</a> 1.9.4, used
         under the BSD 2-Clause licence (<a href="leaflet-LICENSE.txt">licence text</a>).</p>
+      <p class="footer">The maps, numbers and text on this page may be reused with credit to the Land Cover
+        Change Atlas, under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
     </details>
   </section>
 </div>
@@ -764,7 +799,9 @@ th:first-child, td:first-child { text-align: left; }
 
   // --- map -----------------------------------------------------------------------------
 
-  const map = L.map("map", { zoomSnap: 0.25, zoomDelta: 0.5, scrollWheelZoom: false });
+  const map = L.map("map", {
+    zoomSnap: 0.25, zoomDelta: 0.5, scrollWheelZoom: false, minZoom: 6, maxZoom: 17, fadeAnimation: false,
+  });
   map.attributionControl.setPrefix(false);
   map.attributionControl.addAttribution("Contains modified Copernicus Sentinel data; Landsat courtesy of USGS");
   // Each site is shown in its own units: square miles, miles and feet for Dallas-Fort Worth,
@@ -788,7 +825,8 @@ th:first-child, td:first-child { text-align: left; }
     $("coords").textContent =
       `${Math.abs(lat).toFixed(4)}°${lat >= 0 ? "N" : "S"}  ${Math.abs(lng).toFixed(4)}°${lng >= 0 ? "E" : "W"}`;
   });
-  const layers = { base: null, base2: null, over: null, over2: null };
+  // For each pane, the tiles on show and the tiles still loading that will replace them.
+  const slots = Object.fromEntries(["base", "base2", "over", "over2"].map((name) => [name, { shown: null, coming: null }]));
   let zoneLayer = null;
 
   // A page can be laid out before it has a size (a tab or frame loaded out of sight),
@@ -809,37 +847,52 @@ th:first-child, td:first-child { text-align: left; }
     map.fitBounds(bounds, { animate: false });
   }
 
-  function layerUrl(kind, year) {
-    const paths = state.series.layers;
-    if (kind === "rgb") return `${paths.rgb}${year}.webp`;
-    if (kind === "classes") return `${paths.classes}${year}.png`;
-    return paths.change;
+  // The folder that holds the tiles of one layer.
+  function layerPath(kind, year) {
+    const { path } = state.series.layers;
+    return kind === "change" ? `${path}change/` : `${path}${kind}/${year}/`;
   }
 
-  // Show `url` in a pane, or clear the pane when url is null.
-  function place(pane, url, crisp) {
-    const layer = layers[pane];
-    if (!url) {
-      if (layer && map.hasLayer(layer)) map.removeLayer(layer);
-      return;
-    }
-    const bounds = L.latLngBounds(state.series.bounds);
-    if (!layer) {
-      layers[pane] = L.imageOverlay(url, bounds, { pane, interactive: false, className: crisp ? "crisp" : "" });
-    } else {
-      layer.setBounds(bounds);
-      layer.setUrl(url);
-    }
-    if (crisp) layers[pane].setOpacity(state.opacity);
-    if (!map.hasLayer(layers[pane])) layers[pane].addTo(map);
+  // Show the tiles in the folder `path` in a pane, or clear the pane when path is null.
+  // The new tiles load unseen and are swapped in together, so a change of year never flashes.
+  const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+  function drop(slot, which) {
+    if (slot[which]) map.removeLayer(slot[which].layer);
+    slot[which] = null;
   }
+  function place(pane, path, crisp) {
+    const slot = slots[pane];
+    if (slot.coming && slot.coming.path === path) return;
+    drop(slot, "coming");
+    if (!path) drop(slot, "shown");
+    if (!path || (slot.shown && slot.shown.path === path)) return;
+    const [first, last] = state.series.layers.zooms;
+    const layer = L.tileLayer(`${path}{z}-{x}-{y}.webp`, {
+      pane, bounds: L.latLngBounds(state.series.bounds), className: crisp ? "crisp" : "", opacity: 0,
+      // Tiles are 512 pixels wide, so those for zoom z carry the numbers of zoom z - 1.
+      tileSize: 512, zoomOffset: -1, minNativeZoom: first, maxNativeZoom: last, errorTileUrl: BLANK,
+    });
+    const next = { path, layer };
+    slot.coming = next;
+    const swap = () => {
+      if (slot.coming !== next) return;
+      slot.coming = null;
+      drop(slot, "shown");
+      slot.shown = next;
+      layer.setOpacity(crisp ? state.opacity : 1);
+    };
+    layer.once("load", swap);
+    layer.addTo(map);
+    if (!layer.isLoading()) swap();  // nothing of it is in view, so nothing will load
+  }
+  const stillLoading = () => Object.values(slots).some((slot) => slot.coming);
 
   function updateLayers() {
     const classes = state.overlay === "classes";
-    place("base", layerUrl("rgb", state.year), false);
-    place("over", state.overlay === "none" ? null : layerUrl(state.overlay, state.year), true);
-    place("base2", state.compare ? layerUrl("rgb", state.compareYear) : null, false);
-    place("over2", state.compare && classes ? layerUrl("classes", state.compareYear) : null, true);
+    place("base", layerPath("rgb", state.year), false);
+    place("over", state.overlay === "none" ? null : layerPath(state.overlay, state.year), true);
+    place("base2", state.compare ? layerPath("rgb", state.compareYear) : null, false);
+    place("over2", state.compare && classes ? layerPath("classes", state.compareYear) : null, true);
     updateClip();
   }
 
@@ -864,13 +917,6 @@ th:first-child, td:first-child { text-align: left; }
     $("divider-handle").setAttribute("aria-valuenow", String(Math.round(state.split * 100)));
   }
   map.on("move zoomend resize", updateClip);
-
-  function preload() {
-    for (const year of state.series.years) {
-      new Image().src = layerUrl("rgb", year);
-      new Image().src = layerUrl("classes", year);
-    }
-  }
 
   // --- swipe comparison ----------------------------------------------------------------
 
@@ -1058,10 +1104,10 @@ th:first-child, td:first-child { text-align: left; }
 
   $("play").addEventListener("click", () => {
     if (state.timer) return stopPlaying();
-    preload();
     $("play").textContent = "Pause";
     $("play").setAttribute("aria-pressed", "true");
     state.timer = setInterval(() => {
+      if (stillLoading()) return;  // on a slow connection, wait for the year on show
       const years = state.series.years;
       setYear(years[(years.indexOf(state.year) + 1) % years.length]);
     }, 950);
@@ -1108,7 +1154,7 @@ th:first-child, td:first-child { text-align: left; }
   });
   $("opacity").addEventListener("input", (event) => {
     state.opacity = Number(event.target.value) / 100;
-    for (const name of ["over", "over2"]) if (layers[name]) layers[name].setOpacity(state.opacity);
+    for (const name of ["over", "over2"]) if (slots[name].shown) slots[name].shown.layer.setOpacity(state.opacity);
   });
   $("zone-set").addEventListener("change", (event) => {
     state.zoneSet = state.series.zones.find((set) => set.id === event.target.value) || null;
@@ -1512,7 +1558,7 @@ th:first-child, td:first-child { text-align: left; }
       "changes, Nature 540, 418–422 (2016), doi:10.1038/nature20584. Land cover for the outside check: " +
       "ESA Climate Change Initiative and Copernicus Climate Change Service " +
       "(doi:10.24381/cds.006f2c9a). Boundaries: U.S. Census Bureau. " +
-      "Map images are reduced for the web; the analysis ran on the full grid.",
+      "The land cover maps are shown at the full detail of the analysis; the satellite pictures are compressed for the web.",
   );
 
   let resizing = null;

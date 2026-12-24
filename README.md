@@ -13,6 +13,8 @@ This repository holds only the built page: `index.html`, its data (`data.js`) an
 images under `layers/`. All of it is generated, so a change made here by hand is overwritten
 by the next build. The page loads nothing from other servers.
 
+The maps, numbers and text may be reused with credit: see [LICENSE.md](LICENSE.md).
+
 ## Credits
 
 - Contains modified Copernicus Sentinel data (Sentinel-2, read from Earth Search).
