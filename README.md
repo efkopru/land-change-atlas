@@ -1,5 +1,7 @@
 # Land Cover Change Atlas
 
+**By [Esad Kopru](https://github.com/efkopru)**
+
 An interactive report on how the land changed at three places, mapped year by year from
 open satellite imagery (Sentinel-2 and Landsat):
 
@@ -13,9 +15,18 @@ This repository holds only the built page: `index.html`, its data (`data.js`) an
 images under `layers/`. All of it is generated, so a change made here by hand is overwritten
 by the next build. The page loads nothing from other servers.
 
-The maps, numbers and text may be reused with credit: see [LICENSE.md](LICENSE.md).
+## Reusing this work
 
-## Credits
+© 2026 Esad Kopru. You may copy, share and adapt the maps, numbers and text, **but you must credit
+the author**, link to the licence ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and say
+what you changed. Use this line:
+
+> Esad Kopru (2026), Land Cover Change Atlas, https://efkopru.github.io/land-change-atlas/, CC BY 4.0
+
+This also covers screenshots and downloaded tables. [LICENSE.md](LICENSE.md) has the full terms,
+and [CITATION.cff](CITATION.cff) the details for reference managers.
+
+## Data sources and credits
 
 - Contains modified Copernicus Sentinel data (Sentinel-2, read from Earth Search).
 - Landsat Collection 2 and LCMAP courtesy of the U.S. Geological Survey, read from

@@ -1,0 +1,6 @@
+Land Cover Change Atlas. © 2026 Esad Kopru. Maps, numbers and text: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+If you reuse or adapt any of it, credit: Esad Kopru (2026), Land Cover Change Atlas, https://efkopru.github.io/land-change-atlas/, CC BY 4.0
+Link to the licence, say what you changed, and keep the credits of the data sources.
+
+Contains modified Copernicus Sentinel data. Landsat courtesy of the U.S. Geological Survey.
+The README beside this folder lists every source.

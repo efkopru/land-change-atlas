@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use these maps, numbers or text, please cite them as below."
+type: dataset
+title: "Land Cover Change Atlas"
+abstract: "Land cover change at Dallas-Fort Worth, North Istanbul and the Kakhovka reservoir bed, mapped year by year from Sentinel-2 and Landsat imagery."
+authors:
+  - family-names: Kopru
+    given-names: Esad
+date-released: "2026-12-25"
+license: CC-BY-4.0
+url: "https://efkopru.github.io/land-change-atlas/"
+repository-code: "https://github.com/efkopru/land-change-atlas"
